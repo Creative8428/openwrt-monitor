@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Sign in — OpenWRT Monitor</title>
+  <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/styles/index.css" />
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg-primary, #0a0f1e);
+      color: var(--text-primary, #f1f5f9);
+    }
+    .login-card {
+      width: min(360px, 92vw);
+      background: var(--bg-elevated, #111827);
+      border: 1px solid var(--border-color, #1f2937);
+      border-radius: 12px;
+      padding: 2rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+    .login-card h1 { margin: 0 0 0.25rem; font-size: 1.25rem; }
+    .login-card p.sub { margin: 0 0 1.5rem; color: var(--text-muted, #94a3b8); font-size: 0.85rem; }
+    .login-card label { display: block; font-size: 0.8rem; color: var(--text-secondary, #cbd5e1); margin-bottom: 0.4rem; }
+    .login-card input[type="password"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.6rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-color, #1f2937);
+      background: var(--bg-input, #0f172a);
+      color: var(--text-primary, #f1f5f9);
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+    .login-card button {
+      width: 100%;
+      margin-top: 1rem;
+      padding: 0.6rem;
+      border-radius: 6px;
+      border: 1px solid var(--accent-primary, #3b82f6);
+      background: var(--accent-primary, #3b82f6);
+      color: #fff;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .login-card button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .login-error {
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      color: #f87171;
+      min-height: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="login-card" role="main">
+    <h1>OpenWRT Monitor</h1>
+    <p class="sub">Sign in to view the dashboard.</p>
+    <form id="login-form" autocomplete="off" novalidate>
+      <label for="password">Dashboard password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required autofocus />
+      <button type="submit" id="login-submit">Sign in</button>
+      <div class="login-error" id="login-error" role="alert" aria-live="polite"></div>
+    </form>
+  </main>
+  <script type="module">
+    const form = document.getElementById('login-form');
+    const input = document.getElementById('password');
+    const submitBtn = document.getElementById('login-submit');
+    const errorEl = document.getElementById('login-error');
+
+    // If auth is not enabled, or we're already signed in, go straight to the dashboard.
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/status', { credentials: 'same-origin' });
+        if (res.ok) {
+          const data = await res.json();
+          if (!data.authRequired || data.authenticated) {
+            window.location.replace('/');
+          }
+        }
+      } catch {
+        /* ignore — let user attempt to log in */
+      }
+    })();
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorEl.textContent = '';
+      submitBtn.disabled = true;
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ password: input.value }),
+        });
+        if (res.ok) {
+          window.location.replace('/');
+          return;
+        }
+        if (res.status === 401) {
+          errorEl.textContent = 'Invalid password.';
+        } else if (res.status === 400) {
+          errorEl.textContent = 'Authentication is not configured on the server.';
+        } else {
+          errorEl.textContent = `Sign-in failed (HTTP ${res.status}).`;
+        }
+      } catch (err) {
+        errorEl.textContent = 'Network error. Please try again.';
+      } finally {
+        submitBtn.disabled = false;
+        input.select();
+      }
+    });
+  </script>
+</body>
+</html>

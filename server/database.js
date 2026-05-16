@@ -299,10 +299,21 @@ export function getSettings() {
 }
 
 export function saveSettings(settings) {
-  const { layout_json, theme, poll_interval } = settings;
+  // Only update fields that were explicitly provided — callers (e.g. the API
+  // layer) are responsible for validation. This prevents an invalid/missing
+  // field from clobbering a previously valid stored value.
+  const current = getSettings() || {};
+  const layoutJson =
+    settings.layout_json !== undefined ? settings.layout_json : current.layout_json;
+  const theme =
+    settings.theme !== undefined ? settings.theme : current.theme || 'dark';
+  const pollInterval =
+    settings.poll_interval !== undefined
+      ? settings.poll_interval
+      : current.poll_interval || 10;
   db.prepare(
     `UPDATE dashboard_settings SET layout_json = ?, theme = ?, poll_interval = ?, updated_at = ? WHERE id = 1`
-  ).run(layout_json || null, theme || 'dark', poll_interval || 10, Date.now());
+  ).run(layoutJson ?? null, theme, pollInterval, Date.now());
 }
 
 /**

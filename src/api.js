@@ -3,13 +3,29 @@
  */
 
 const BASE = '/api';
+let redirectingToLogin = false;
+
+function redirectToLogin() {
+  if (redirectingToLogin) return;
+  redirectingToLogin = true;
+  const here = window.location.pathname + window.location.search;
+  // Avoid bouncing on the login page itself.
+  if (!here.startsWith('/login')) {
+    window.location.replace('/login.html');
+  }
+}
 
 async function fetchJSON(endpoint, options = {}) {
   try {
     const res = await fetch(`${BASE}${endpoint}`, {
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
       ...options,
     });
+    if (res.status === 401) {
+      redirectToLogin();
+      return null;
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } catch (err) {
@@ -19,14 +35,22 @@ async function fetchJSON(endpoint, options = {}) {
 }
 
 export const api = {
+  authStatus: () => fetchJSON('/auth/status'),
+  logout: () => fetchJSON('/logout', { method: 'POST' }),
   health: () => fetchJSON('/health'),
   status: () => fetchJSON('/status'),
-  systemHistory: (range = '1h') => fetchJSON(`/system/history?range=${range}`),
+  systemHistory: (range = '1h') =>
+    fetchJSON(`/system/history?range=${encodeURIComponent(range)}`),
   traffic: () => fetchJSON('/traffic'),
   trafficHistory: (range = '1h', iface = '') =>
-    fetchJSON(`/traffic/history?range=${range}${iface ? `&interface=${iface}` : ''}`),
+    fetchJSON(
+      `/traffic/history?range=${encodeURIComponent(range)}${
+        iface ? `&interface=${encodeURIComponent(iface)}` : ''
+      }`
+    ),
   devices: () => fetchJSON('/devices'),
-  topDevices: (range = '24h') => fetchJSON(`/devices/top?range=${range}`),
+  topDevices: (range = '24h') =>
+    fetchJSON(`/devices/top?range=${encodeURIComponent(range)}`),
   wireless: () => fetchJSON('/wireless'),
   storage: () => fetchJSON('/storage'),
   connections: () => fetchJSON('/connections'),
