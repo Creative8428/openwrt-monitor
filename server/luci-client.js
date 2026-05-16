@@ -1,11 +1,12 @@
 import fetch from 'node-fetch';
+import https from 'node:https';
 
 /**
  * LuCI JSON-RPC API client for OpenWRT routers.
  * Handles authentication, session management, and data retrieval.
  */
 export class LuciClient {
-  constructor(host, username, password) {
+  constructor(host, username, password, { allowInsecureTls = false } = {}) {
     if (host.startsWith('http://') || host.startsWith('https://')) {
       this.baseUrl = host;
     } else {
@@ -15,6 +16,15 @@ export class LuciClient {
     this.password = password;
     this.token = null;
     this.tokenExpiry = null;
+    // Scoped TLS agent — opt-in only, never pollutes process-wide TLS state.
+    this.agent =
+      this.baseUrl.startsWith('https://') && allowInsecureTls
+        ? new https.Agent({ rejectUnauthorized: false })
+        : undefined;
+  }
+
+  _fetchOptions(extra = {}) {
+    return this.agent ? { agent: this.agent, ...extra } : extra;
   }
 
   /**
@@ -22,15 +32,18 @@ export class LuciClient {
    */
   async login() {
     try {
-      const res = await fetch(`${this.baseUrl}/cgi-bin/luci/rpc/auth`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: 1,
-          method: 'login',
-          params: [this.username, this.password],
-        }),
-      });
+      const res = await fetch(
+        `${this.baseUrl}/cgi-bin/luci/rpc/auth`,
+        this._fetchOptions({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: 1,
+            method: 'login',
+            params: [this.username, this.password],
+          }),
+        })
+      );
 
       const data = await res.json();
       if (data.result && data.result !== '00000000000000000000000000000000') {
@@ -58,30 +71,29 @@ export class LuciClient {
 
   /**
    * Generic JSON-RPC call to a LuCI endpoint.
+   * NOTE: LuCI RPC's documented API requires the session token as `?auth=` —
+   * this is server-to-server only (no browser/Referer leak) and stays within
+   * the LAN trust boundary. Tokens are never logged.
    */
   async rpcCall(endpoint, method, params = []) {
     await this.ensureAuth();
 
-    const url = `${this.baseUrl}/cgi-bin/luci/rpc/${endpoint}?auth=${this.token}`;
+    const buildUrl = () =>
+      `${this.baseUrl}/cgi-bin/luci/rpc/${endpoint}?auth=${encodeURIComponent(this.token)}`;
+    const body = JSON.stringify({ id: 1, method, params });
+    const opts = this._fetchOptions({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    });
+
     try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: 1, method, params }),
-      });
+      const res = await fetch(buildUrl(), opts);
 
       if (res.status === 403 || res.status === 401) {
-        // Token expired — re-auth and retry once
         this.token = null;
         await this.ensureAuth();
-        const retryRes = await fetch(
-          `${this.baseUrl}/cgi-bin/luci/rpc/${endpoint}?auth=${this.token}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: 1, method, params }),
-          }
-        );
+        const retryRes = await fetch(buildUrl(), opts);
         return (await retryRes.json()).result;
       }
 

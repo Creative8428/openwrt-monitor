@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         walkthrough: resolve(__dirname, 'walkthrough.html'),
+        login: resolve(__dirname, 'login.html'),
       },
     },
   },

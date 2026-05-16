@@ -10,7 +10,7 @@ A real-time, responsive, and widget-based monitoring dashboard for OpenWRT route
 - **Chart Visualizations**: Interactive time-series charts powered by Chart.js.
 - **PWA Ready**: Installable to your mobile or desktop home screen with fully offline-capable caching.
 - **Dark & Light Themes**: Beautiful custom UI with automatic local storage persistence.
-- **Secure Handling**: XSS mitigations and connection handling for routers enforcing self-signed certificates.
+- **Secure Handling**: XSS mitigations, security response headers (CSP/X-Frame-Options/Referrer-Policy), optional password-gated dashboard, scoped TLS handling for routers using self-signed certificates, and SRI-pinned CDN assets.
 
 ## Setup & Instructions
 
@@ -26,6 +26,17 @@ The **Setup Guide** contains:
 - Environment variable configuration guidelines (`.env`).
 - NPM run scripts for development and production modes.
 - Extended troubleshooting for common network or parsing errors.
+
+## Security
+
+By default the server binds to `127.0.0.1` (localhost) only and logs a warning that the dashboard is unauthenticated. To expose the dashboard on your LAN you should:
+
+1. Set `DASHBOARD_PASSWORD=<a strong password>` in your `.env`.
+2. Set `HOST=0.0.0.0` (or a specific LAN interface) in your `.env`.
+3. Restrict your `.env` permissions: `chmod 600 .env`.
+4. For production deployment over the public internet, terminate TLS in a reverse proxy (nginx, Caddy, Cloudflare Tunnel) — the bundled server does not serve HTTPS itself.
+
+If your router exposes LuCI over HTTPS with a self-signed certificate, set `ROUTER_ALLOW_INSECURE_TLS=true`. This only skips verification for the router connection — it never disables TLS verification process-wide.
 
 ## Tech Stack
 

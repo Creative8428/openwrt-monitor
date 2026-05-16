@@ -93,10 +93,24 @@ async function loadSettings() {
   if (settings) {
     const pollInput = document.getElementById('setting-poll-interval');
     if (pollInput && settings.poll_interval) pollInput.value = settings.poll_interval;
-    
+
     const ipDiv = document.getElementById('setting-router-ip');
     if (ipDiv && settings.router_ip) {
       ipDiv.textContent = settings.router_ip;
+    }
+  }
+
+  const status = await api.authStatus();
+  const logoutBtn = document.getElementById('btn-logout');
+  if (logoutBtn) {
+    if (status?.authRequired) {
+      logoutBtn.style.display = '';
+      logoutBtn.onclick = async () => {
+        await api.logout();
+        window.location.replace('/login.html');
+      };
+    } else {
+      logoutBtn.style.display = 'none';
     }
   }
 }
