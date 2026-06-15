@@ -19,19 +19,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
-  <!-- Gridstack for drag-and-drop widgets — pinned + SRI to prevent supply-chain tampering -->
-  <link rel="stylesheet"
-        href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css"
-        integrity="sha384-3466xzONp5jWI9wRY4i5C4LQqPF7wQiNl2TPqqWNEKMxqleN1p3y+uCjs5rObTFv"
-        crossorigin="anonymous" />
-  <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js"
-          integrity="sha384-nK6N0YlXqSXYT4GJKLD6y4mPJ9w1v9DtgfsQHqltu+OHCjpKMRZ2koek3LRIcbCK"
-          crossorigin="anonymous"></script>
-
-  <!-- Chart.js for real-time charts — pinned + SRI -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"
-          integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ"
-          crossorigin="anonymous"></script>
+  <!-- Gridstack (drag-and-drop widgets) and Chart.js (real-time charts) are
+       bundled locally via Vite and imported in src/main.js. No external CDN —
+       the dashboard loads even when the client has no internet access, and
+       there are no fragile SRI hashes to keep in sync. -->
 
   <link rel="stylesheet" href="/src/styles/index.css" />
   <link rel="stylesheet" href="/src/styles/dashboard.css" />

@@ -187,16 +187,19 @@ async function updateAllWidgets() {
   // Update health status
   updateHealthStatus(status);
 
-  // Hide global loader
-  if (status && (status.cpu || activeWidgets.size === 0 || status.status === 'error')) {
-    const loader = document.getElementById('global-loader');
-    if (loader && !loader.classList.contains('hidden')) {
-      if (!window.__owrtLoaderDismissed) {
-        window.__owrtLoaderDismissed = true;
-        setTimeout(() => loader.classList.add('hidden'), 600); // minimum 600ms display
-      } else {
-        loader.classList.add('hidden');
-      }
+  // Hide the global loader once the first poll cycle has completed — no matter
+  // the outcome. A disconnected router returns { status: 'waiting' } (or the
+  // request fails and status is null); in both cases there is no data yet, but
+  // the dashboard chrome, the per-widget empty states, and the header status
+  // indicator must still be revealed. The overlay must never block the UI just
+  // because the router isn't reachable.
+  const loader = document.getElementById('global-loader');
+  if (loader && !loader.classList.contains('hidden')) {
+    if (!window.__owrtLoaderDismissed) {
+      window.__owrtLoaderDismissed = true;
+      setTimeout(() => loader.classList.add('hidden'), 600); // minimum 600ms display
+    } else {
+      loader.classList.add('hidden');
     }
   }
 }

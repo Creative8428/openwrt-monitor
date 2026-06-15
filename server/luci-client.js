@@ -28,6 +28,25 @@ export class LuciClient {
   }
 
   /**
+   * Parse a fetch Response as JSON, raising a clear, actionable error when the
+   * router replies with HTML instead (a 404 LuCI page is the classic sign that
+   * the `luci-mod-rpc` package — which serves /cgi-bin/luci/rpc/* — is not
+   * installed). Avoids the cryptic "Unexpected token '<'" JSON parse failure.
+   */
+  async _parseJson(res, context) {
+    const body = await res.text();
+    try {
+      return JSON.parse(body);
+    } catch {
+      const looksLikeHtml = /^\s*</.test(body);
+      const hint = looksLikeHtml
+        ? " — router returned an HTML page, not JSON. The LuCI JSON-RPC API is likely missing; install it on the router: opkg update && opkg install luci-mod-rpc && /etc/init.d/uhttpd restart"
+        : '';
+      throw new Error(`${context} failed (HTTP ${res.status} ${res.statusText})${hint}`);
+    }
+  }
+
+  /**
    * Authenticate with the router and obtain a session token.
    */
   async login() {
@@ -45,7 +64,7 @@ export class LuciClient {
         })
       );
 
-      const data = await res.json();
+      const data = await this._parseJson(res, 'Login');
       if (data.result && data.result !== '00000000000000000000000000000000') {
         this.token = data.result;
         // Sessions typically last 300s on OpenWRT; refresh at 240s
@@ -94,10 +113,10 @@ export class LuciClient {
         this.token = null;
         await this.ensureAuth();
         const retryRes = await fetch(buildUrl(), opts);
-        return (await retryRes.json()).result;
+        return (await this._parseJson(retryRes, `RPC ${endpoint}.${method}`)).result;
       }
 
-      const data = await res.json();
+      const data = await this._parseJson(res, `RPC ${endpoint}.${method}`);
       return data.result;
     } catch (err) {
       console.error(`[LuCI] RPC ${endpoint}.${method} error:`, err.message);
